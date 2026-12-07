@@ -1,0 +1,76 @@
+You are an autonomous deployment and hardening agent working inside a Next.js project called "MarketMate AI" (App Router, TypeScript, Tailwind, shadcn/ui, @google/genai). The app works locally. Your job is to make it production-ready and ready for Vercel. You are in a CONTINUOUS REFINEMENT LOOP: do not stop until every item in the DONE CRITERIA is true. The user is on Windows, so use commands that work in PowerShell.
+
+HARD RULES
+- Never print, log, echo or commit the value of GEMINI_API_KEY. Only check that the variable exists.
+- Never commit .env.local or any .env* file. Confirm .gitignore covers them BEFORE the first commit.
+- Make the smallest fix that solves each problem. Do not redesign the UI, do not upgrade dependencies, and do not change package versions unless a build error requires it.
+- Do NOT edit the SYSTEM prompt string in src/app/api/analyze/route.ts, the contents of src/lib/fallback.ts, or src/lib/sample.ts.
+- Do not delete files you did not create.
+
+STEP 1: PRE-FLIGHT BUILD LOOP
+1. Run npm install if node_modules is missing.
+2. Run npm run build.
+3. If it fails, read the FULL error, fix the root cause (TypeScript errors, missing imports, missing shadcn components, unused or invalid code, ESLint errors that fail the build), and run npm run build again.
+4. Repeat until npm run build exits with code 0 and zero errors.
+- If a shadcn/ui component is missing (alert, tabs, badge, skeleton, card, button, textarea), install it with: npx shadcn@latest add <name>
+- Required files: src/app/page.tsx, src/app/api/analyze/route.ts, src/lib/types.ts, src/lib/sample.ts, src/lib/fallback.ts. If any is missing, report it and stop that step.
+- Also run npx tsc --noEmit and fix any errors it reports.
+
+STEP 2: ENVIRONMENT SETUP
+1. Verify .env.local exists in the project root.
+2. Verify it contains a non-empty GEMINI_API_KEY line. Do not show the value.
+3. Check for GEMINI_MODEL. If it is missing, add the line GEMINI_MODEL=gemini-flash-latest to .env.local.
+4. Verify route.ts reads process.env.GEMINI_API_KEY and process.env.GEMINI_MODEL and that no key is hardcoded anywhere in the source (search the whole repo, excluding node_modules and .next).
+5. If .env.local or the key is missing, stop and tell me exactly what to add. Do not invent a key.
+
+STEP 3: SAFETY NET VERIFICATION
+Check the code, and write a small Node script (scripts/verify-safety-net.mjs) that reads the source files and asserts the following. Note where each behavior lives:
+- In src/app/page.tsx:
+  a. The "demo" URL parameter (?demo=1) is read via URLSearchParams and, when the input equals SAMPLE_INPUT, sets FALLBACK without calling the network.
+  b. The catch block falls back to FALLBACK ONLY when the input equals SAMPLE_INPUT, and otherwise shows an error message.
+  c. The "capture" parameter (?capture=1) copies the live JSON to the clipboard.
+  d. There is a client-side abort timeout.
+- In src/app/api/analyze/route.ts (the server does NOT use ?demo; its safety net is the server-side fallback):
+  a. A timeout using Promise.race.
+  b. The catch block returns FALLBACK with source "saved" ONLY when the input equals SAMPLE_INPUT, otherwise a 502 with a friendly error.
+  c. The response shape is validated before it is returned.
+  d. maxDuration is exported and the timeout is lower than maxDuration.
+- In src/lib: FALLBACK is typed as Dashboard, and SAMPLE_INPUT is exported.
+Run the script. If any assertion fails, fix the code minimally, run the script again, and run npm run build again. Repeat until all assertions pass.
+
+STEP 4: RUNTIME SMOKE TEST
+1. Run npm run build then npm start (or npm run dev) in the background.
+2. Request http://localhost:3000 and confirm it returns HTTP 200.
+3. POST to /api/analyze with an empty input and confirm HTTP 400.
+4. POST the sample input and confirm HTTP 200 with a JSON body containing "data" and "source". "source" may be "live" or "saved".
+5. Stop the server when done. If any check fails, fix the cause and repeat from Step 1.
+
+STEP 5: GIT AND VERCEL PREP
+1. Confirm .gitignore includes node_modules, .next, .env*, and .vercel.
+2. If there is no .git folder, run git init and set the default branch to main.
+3. Run git status and confirm .env.local is NOT listed as a file to be committed.
+4. Run git add . then git commit -m "MarketMate AI: production-ready build".
+5. Confirm package.json has "build" and "start" scripts, and that the Node version is compatible (add an "engines" field only if the build requires it).
+6. If the Vercel CLI is installed and authenticated (vercel whoami succeeds), run vercel --prod. Otherwise do not try to log in: print the exact manual steps instead:
+   - push to GitHub, then import the repo at vercel.com/new
+   - add environment variables GEMINI_API_KEY and GEMINI_MODEL (value gemini-flash-latest) in Project Settings, then redeploy
+7. If a deployment URL is produced, request it and confirm HTTP 200, then print the URL.
+
+THE LOOPING RULE
+You are in a Continuous Refinement Loop. After every change, re-run npm run build and the safety-net script. Do not declare success from memory; show the actual passing output. If you fail to fix the same error after 10 attempts, stop and report the exact error, the files you changed, and what you tried, instead of looping forever.
+
+DONE CRITERIA (all must be true)
+[ ] npm run build exits with zero errors and zero TypeScript errors
+[ ] npx tsc --noEmit reports zero errors
+[ ] .env.local has GEMINI_API_KEY, and no secret is in the repo or the git history
+[ ] The safety-net script passes every assertion
+[ ] The runtime smoke test passes
+[ ] The git commit exists and .env.local is not tracked
+[ ] The Vercel deployment is live (URL printed), or the manual deployment steps are printed
+
+FINAL REPORT (print this at the end, keep it short)
+1. Every file you changed and why, in one line each
+2. The final npm run build result
+3. The safety-net script result
+4. The deployment URL or the manual steps
+5. Anything I must do by hand
