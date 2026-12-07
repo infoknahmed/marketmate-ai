@@ -6,9 +6,15 @@ import { SAMPLE_INPUT } from "@/lib/sample";
 export const maxDuration = 30;
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
-const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+// Tried in order. Busy or overloaded models and occasional truncated JSON are
+// retried on the next model instead of failing the whole dashboard.
+const MODELS = Array.from(
+  new Set([MODEL, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
+);
 // The dashboard is a large JSON payload, so allow more time than a short reply.
 const TIMEOUT_MS = 22000;
+const ATTEMPT_MS = 15000;
 
 const SYSTEM = `You are a world-class marketing director who builds practical, low-budget marketing plans for small business owners. The user will describe their business. Turn that description into a complete marketing dashboard.
 
@@ -57,8 +63,13 @@ OUTPUT: one JSON object with exactly this shape.
   ]
 }`;
 
-const parseJson = (t: string) =>
-  JSON.parse(t.replace(/^```(?:json)?\s*|\s*```$/g, "").trim());
+const parseJson = (t: string) => {
+  const cleaned = t.replace(/```(?:json)?/gi, "").trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end <= start) throw new Error("no JSON object in reply");
+  return JSON.parse(cleaned.slice(start, end + 1));
+};
 
 const looksValid = (d: unknown) => {
   const x = d as Record<string, unknown> | null;
@@ -83,20 +94,45 @@ export async function POST(req: Request) {
       );
     }
 
-    const call = ai.models.generateContent({
-      model: MODEL,
-      contents: input,
-      config: { systemInstruction: SYSTEM, responseMimeType: "application/json" },
-    });
-    const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("timeout")), TIMEOUT_MS)
-    );
+    const deadline = Date.now() + TIMEOUT_MS;
+    let lastError: unknown = new Error("no model attempted");
+    let result: unknown;
 
-    const res = await Promise.race([call, timeout]);
-    const data = parseJson(res.text ?? "");
-    if (!looksValid(data)) throw new Error("invalid shape");
+    for (const model of MODELS) {
+      const remaining = deadline - Date.now();
+      if (remaining < 2000) break;
+      const attemptMs = Math.min(remaining, ATTEMPT_MS);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const call = ai.models.generateContent({
+          model,
+          contents: input,
+          config: {
+            systemInstruction: SYSTEM,
+            responseMimeType: "application/json",
+            abortSignal: AbortSignal.timeout(attemptMs),
+          },
+        });
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timeout")), attemptMs);
+        });
 
-    return NextResponse.json({ data, source: "live" });
+        const res = await Promise.race([call, timeout]);
+        const data = parseJson(res.text ?? "");
+        if (!looksValid(data)) throw new Error("invalid shape");
+        result = data;
+        break;
+      } catch (e) {
+        lastError = e;
+        console.error(`analyze failed on ${model}`, e);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    if (result === undefined) throw lastError;
+
+    return NextResponse.json({ data: result, source: "live" });
   } catch (e) {
     console.error(e);
     if (typeof input === "string" && input.trim() === SAMPLE_INPUT.trim()) {
