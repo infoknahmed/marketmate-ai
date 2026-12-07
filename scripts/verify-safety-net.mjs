@@ -2,6 +2,7 @@
 // Asserts that the demo/capture safety nets, server timeout + fallback, and
 // typed lib exports are present in the source. Reads files only; never runs them.
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -140,6 +141,134 @@ check("lib: FALLBACK is typed as Dashboard", () => {
 check("lib: SAMPLE_INPUT is exported", () => {
   assert(/export const SAMPLE_INPUT/.test(sampleLib), "SAMPLE_INPUT export missing");
   return "export const SAMPLE_INPUT";
+});
+
+// ---------- protected files are byte-for-byte unchanged ----------
+check("git: analyze/route.ts, fallback.ts and sample.ts are unchanged", () => {
+  try {
+    execFileSync(
+      "git",
+      [
+        "diff",
+        "--exit-code",
+        "--",
+        "src/app/api/analyze/route.ts",
+        "src/lib/fallback.ts",
+        "src/lib/sample.ts",
+      ],
+      { cwd: root, stdio: "pipe" }
+    );
+  } catch {
+    throw new Error("protected files have uncommitted changes");
+  }
+  return "git diff --exit-code: protected files clean";
+});
+
+// ---------- src/app/api/simulate/route.ts ----------
+const simulate = read("src/app/api/simulate/route.ts");
+
+check("simulate: timeout implemented with Promise.race", () => {
+  assert(/Promise\.race\(\s*\[/.test(simulate), "Promise.race([ ... ]) not found");
+  assert(/reject\(new Error\("timeout"\)\)/.test(simulate), "timeout rejection not found");
+  return "Promise.race([call, timeout])";
+});
+
+check("simulate: TIMEOUT_MS is lower than maxDuration", () => {
+  const md = simulate.match(/export const maxDuration\s*=\s*(\d+)/);
+  const to = simulate.match(/TIMEOUT_MS\s*=\s*(\d+)/);
+  assert(md, "export const maxDuration not found");
+  assert(to, "TIMEOUT_MS not found");
+  assert(
+    Number(to[1]) < Number(md[1]) * 1000,
+    `TIMEOUT_MS (${to[1]}) must be < maxDuration (${Number(md[1]) * 1000}ms)`
+  );
+  return `maxDuration=${md[1]}s, TIMEOUT_MS=${to[1]}ms`;
+});
+
+check('simulate: catch returns SIM_FALLBACK with source "saved" only for SAMPLE_INPUT, else 502', () => {
+  const catchAt = simulate.lastIndexOf("} catch (e) {");
+  assert(catchAt !== -1, "catch block not found");
+  const block = simulate.slice(catchAt);
+  assert(
+    /input\.trim\(\)\s*===\s*SAMPLE_INPUT\.trim\(\)/.test(block),
+    "catch must compare input to SAMPLE_INPUT"
+  );
+  assert(
+    /data:\s*SIM_FALLBACK/.test(block) && /source:\s*"saved"/.test(block),
+    'catch must return SIM_FALLBACK with source "saved"'
+  );
+  assert(/status:\s*502/.test(block), "catch must return 502 for other inputs");
+  return "sample -> saved SIM_FALLBACK; other -> 502 friendly error";
+});
+
+check("simulate: response shape validated before returning", () => {
+  const validDef = simulate.indexOf("const looksValid");
+  const validUse = simulate.indexOf("if (!looksValid(data))");
+  const liveReturn = simulate.indexOf('source: "live"');
+  assert(validDef !== -1, "looksValid helper not found");
+  assert(validUse !== -1, "looksValid not used in the request path");
+  assert(liveReturn !== -1, "live return not found");
+  assert(validUse < liveReturn, "shape must be validated before the response is returned");
+  assert(/Array\.isArray\(\s*x\.channels\s*\)/.test(simulate), "channels array not validated");
+  return "looksValid(data) checks business + channels before live return";
+});
+
+check("simulate: input validation rejects empty and oversized descriptions", () => {
+  assert(/typeof input !== "string"/.test(simulate), "input type check missing");
+  assert(/input\.length\s*>\s*8000/.test(simulate), "8000 character limit missing");
+  assert(/status:\s*400/.test(simulate), "400 response missing");
+  assert(/Channels already suggested in the marketing plan/.test(simulate), "channels line missing");
+  return "400 on invalid input and channels; suggested channels sent";
+});
+
+// ---------- src/components/Simulator.tsx ----------
+const simulator = read("src/components/Simulator.tsx");
+
+check("simulator: ?demo=1 uses the saved model before any network call", () => {
+  const demoAt = simulator.indexOf('params.has("demo")');
+  const fetchAt = simulator.indexOf('fetch("/api/simulate"');
+  assert(demoAt !== -1, 'params.has("demo") not found');
+  assert(fetchAt !== -1, 'fetch("/api/simulate") not found');
+  assert(demoAt < fetchAt, "demo branch must run before the network call");
+  const branch = simulator.slice(demoAt, fetchAt);
+  assert(/isSample/.test(branch), "demo branch must be gated on SAMPLE_INPUT equality");
+  assert(/SIM_FALLBACK/.test(branch), "demo branch must use SIM_FALLBACK");
+  assert(/"saved"/.test(branch), "demo branch must mark source saved");
+  assert(/return/.test(branch), "demo branch must return before fetching");
+  assert(!/fetch\(/.test(branch), "demo branch must not call the network");
+  return "demo branch precedes fetch and uses SIM_FALLBACK";
+});
+
+check("simulator: imports both fallback layers and sanitizes the live shape", () => {
+  assert(/SIM_FALLBACK/.test(simulator), "SIM_FALLBACK import missing");
+  assert(/DEFAULT_ASSUMPTIONS/.test(simulator), "DEFAULT_ASSUMPTIONS import missing");
+  assert(/sanitize\(/.test(simulator), "sanitize() not applied to model data");
+  assert(/AbortController/.test(simulator), "AbortController timeout missing");
+  return "SIM_FALLBACK + DEFAULT_ASSUMPTIONS + sanitize + AbortController";
+});
+
+check("simulator: failures are caught and never rethrown", () => {
+  assert(/try\s*\{/.test(simulator), "no try block found");
+  assert(/\}\s*catch\s*\{/.test(simulator), "no catch block found");
+  const catchAt = simulator.indexOf("} catch {");
+  const block = simulator.slice(catchAt, catchAt + 700);
+  assert(/isSample/.test(block), "catch must branch on the sample input");
+  assert(/DEFAULT_ASSUMPTIONS/.test(block), "catch must fall back to DEFAULT_ASSUMPTIONS");
+  assert(!/throw\s/.test(block), "catch must not rethrow");
+  return "sample -> SIM_FALLBACK, otherwise DEFAULT_ASSUMPTIONS + notice";
+});
+
+// ---------- the new tab wiring ----------
+check("page: sixth Simulator tab renders the Simulator component", () => {
+  assert(/value="simulator"/.test(page), 'TabsTrigger value="simulator" missing');
+  assert(/<Simulator\s+input=\{lastInput\}/.test(page), "Simulator component not rendered with lastInput");
+  assert(/TrendingUp/.test(page), "TrendingUp icon missing");
+  assert(/lastInput/.test(page), "lastInput state missing");
+  // The original five tabs must still be present.
+  for (const v of ["overview", "captions", "audience", "plan", "improve"]) {
+    assert(new RegExp(`value="${v}"`).test(page), `original tab "${v}" missing`);
+  }
+  return "six tabs; simulator wired to lastInput";
 });
 
 // ---------- report ----------

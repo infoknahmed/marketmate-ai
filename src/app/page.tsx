@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Sparkles,
   Store,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Simulator from "@/components/Simulator";
 import { SAMPLE_INPUT } from "@/lib/sample";
 import { FALLBACK } from "@/lib/fallback";
 import type { Dashboard } from "@/lib/types";
@@ -219,6 +221,7 @@ export default function Home() {
   const [doneSteps, setDoneSteps] = useState<Record<string, boolean>>({});
   const [regenLoading, setRegenLoading] = useState(false);
   const [regenError, setRegenError] = useState("");
+  const [lastInput, setLastInput] = useState("");
 
   useEffect(() => {
     if (!loading) return;
@@ -228,6 +231,7 @@ export default function Home() {
 
   async function run(text: string) {
     if (!text.trim() || loading) return;
+    setLastInput(text);
     setLoading(true);
     setError("");
     setData(null);
@@ -316,6 +320,11 @@ export default function Home() {
     ? Math.round(scorecard.reduce((a, c) => a + (Number(c.score) || 0), 0) / scorecard.length)
     : Math.round(Number(data?.analytics?.healthScore) || 0);
   const captions = arr(data?.captions);
+  const simChannels = Array.from(
+    new Set(
+      arr(data?.campaigns).flatMap((c) => arr(c?.channels).filter((ch) => typeof ch === "string"))
+    )
+  );
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 px-4 py-12 text-slate-900 sm:py-16">
@@ -486,6 +495,10 @@ export default function Home() {
                   <TabsTrigger value="improve" className={TAB_TRIGGER}>
                     <Lightbulb className="h-4 w-4" />
                     Improve
+                  </TabsTrigger>
+                  <TabsTrigger value="simulator" className={TAB_TRIGGER}>
+                    <TrendingUp className="h-4 w-4" />
+                    Simulator
                   </TabsTrigger>
                 </TabsList>
               </div>
@@ -767,6 +780,11 @@ export default function Home() {
                     </p>
                   </section>
                 ))}
+              </TabsContent>
+
+              {/* Simulator */}
+              <TabsContent value="simulator">
+                <Simulator input={lastInput} channels={simChannels} />
               </TabsContent>
             </Tabs>
           </div>
