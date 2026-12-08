@@ -41,7 +41,7 @@ type Status = "idle" | "loading" | "ready";
 type SimSource = "live" | "saved" | "defaults";
 
 const GLASS =
-  "rounded-2xl border border-white/60 bg-white/75 ring-1 ring-slate-900/5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-28px_rgba(15,23,42,0.28)] backdrop-blur-md";
+  "rounded-2xl border border-border/10 bg-card/70 backdrop-blur-md";
 
 const PRESETS = [
   { label: "Cautious", factor: 0.6 },
@@ -52,9 +52,9 @@ const PRESETS = [
 const BUILD_STAGES = ["Estimating channel costs...", "Checking assumptions..."];
 
 const CONFIDENCE_BADGE: Record<string, string> = {
-  high: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  medium: "border-amber-200 bg-amber-50 text-amber-700",
-  low: "border-slate-200 bg-slate-50 text-slate-600",
+  high: "border-primary/30 bg-primary/20 text-primary-foreground",
+  medium: "border-chart-5/30 bg-chart-5/20 text-chart-5",
+  low: "border-border bg-muted text-muted-foreground",
 };
 
 function sumSpend(a: Allocation): number {
@@ -282,16 +282,16 @@ export default function Simulator({
       {/* A. Intro */}
       <section className={`${GLASS} space-y-4 p-6`}>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-400 text-white shadow-sm">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-sm">
             <TrendingUp className="h-5 w-5" />
           </span>
-          <h3 className="text-lg font-semibold tracking-tight text-slate-900">
+          <h3 className="text-lg font-semibold tracking-tight text-white">
             Growth simulator
           </h3>
           {status === "ready" && simSource === "saved" && (
             <Badge
               variant="outline"
-              className="rounded-full border-amber-300 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-700"
+              className="rounded-full border-chart-5 bg-chart-5/20 px-2.5 py-0.5 font-medium text-chart-5"
             >
               Saved sample model
             </Badge>
@@ -299,13 +299,13 @@ export default function Simulator({
           {status === "ready" && simSource === "defaults" && (
             <Badge
               variant="outline"
-              className="rounded-full border-slate-300 bg-white px-2.5 py-0.5 font-medium text-slate-600"
+              className="rounded-full border-border bg-card px-2.5 py-0.5 font-medium text-muted-foreground"
             >
               Default assumptions
             </Badge>
           )}
         </div>
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
           Move the sliders to compare budget plans. This is a scenario model, not a
           forecast: every number follows from the assumptions below, which you can edit.
         </p>
@@ -314,7 +314,7 @@ export default function Simulator({
           <Button
             onClick={buildModel}
             disabled={status === "loading" || !input.trim()}
-            className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 px-6 font-semibold text-white shadow-md shadow-emerald-600/20 transition-all hover:-translate-y-0.5 hover:from-emerald-500 hover:to-teal-400 hover:shadow-lg disabled:translate-y-0 disabled:opacity-60"
+            className="h-11 rounded-xl bg-gradient-to-r from-primary to-primary/80 px-6 font-semibold text-white shadow-md shadow-primary/20 transition-all hover:-translate-y-0.5 hover:from-primary hover:to-primary/80 hover:shadow-lg disabled:translate-y-0 disabled:opacity-60"
           >
             {status === "loading" ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -324,22 +324,22 @@ export default function Simulator({
             {status === "loading" ? "Building model..." : "Build growth model"}
           </Button>
           {status === "loading" && (
-            <span className="text-sm font-medium text-emerald-700" aria-live="polite">
+            <span className="text-sm font-medium text-primary-foreground" aria-live="polite">
               {BUILD_STAGES[stage]}
             </span>
           )}
         </div>
 
         {error && (
-          <Alert className="rounded-xl border-amber-200 bg-amber-50/70">
-            <AlertCircle className="h-4 w-4 text-amber-600" />
-            <AlertTitle className="text-amber-900">Using defaults</AlertTitle>
-            <AlertDescription className="text-amber-800">{error}</AlertDescription>
+          <Alert className="rounded-xl border-chart-5 bg-chart-5/20/70">
+            <AlertCircle className="h-4 w-4 text-chart-5" />
+            <AlertTitle className="text-chart-5">Using defaults</AlertTitle>
+            <AlertDescription className="text-chart-5">{error}</AlertDescription>
           </Alert>
         )}
 
         {!input.trim() && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             Build a marketing plan first, then come back to model the budget.
           </p>
         )}
@@ -359,8 +359,8 @@ export default function Simulator({
                   aria-pressed={active}
                   className={`h-9 rounded-full border px-4 text-sm font-medium transition-all ${
                     active
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                      : "border-slate-200 bg-white/70 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-700"
+                      ? "border-primary bg-primary/20 text-primary-foreground"
+                      : "border-border bg-card/70 text-muted-foreground hover:border-primary hover:bg-primary/20/60 hover:text-primary-foreground"
                   }`}
                 >
                   {p.label}
@@ -370,7 +370,7 @@ export default function Simulator({
             <Button
               variant="ghost"
               onClick={() => applyPreset(1)}
-              className="h-9 rounded-full px-3 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              className="h-9 rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-muted-foreground"
             >
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
               Reset
@@ -380,18 +380,18 @@ export default function Simulator({
           {/* C. Budget bar */}
           <section className={`${GLASS} space-y-3 p-5`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-sm font-semibold text-slate-700">Monthly budget</span>
-              <span className="text-sm tabular-nums text-slate-600">
-                <span className={overBudget > 0 ? "font-semibold text-red-600" : "font-semibold text-emerald-700"}>
+              <span className="text-sm font-semibold text-muted-foreground">Monthly budget</span>
+              <span className="text-sm tabular-nums text-muted-foreground">
+                <span className={overBudget > 0 ? "font-semibold text-destructive" : "font-semibold text-primary-foreground"}>
                   {money(totalSpend, currency)}
                 </span>{" "}
                 of {money(monthlyBudget, currency)}
               </span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-2.5 overflow-hidden rounded-full bg-muted">
               <div
                 className={`h-full rounded-full transition-[width] duration-300 ${
-                  overBudget > 0 ? "bg-red-500" : "bg-emerald-500"
+                  overBudget > 0 ? "bg-destructive" : "bg-primary/200"
                 }`}
                 style={{
                   width: `${Math.min(
@@ -402,7 +402,7 @@ export default function Simulator({
               />
             </div>
             {overBudget > 0 && (
-              <Alert variant="destructive" className="rounded-xl border-red-200 bg-red-50/80">
+              <Alert variant="destructive" className="rounded-xl border-destructive/30 bg-destructive/20">
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Over budget</AlertTitle>
                 <AlertDescription>
@@ -423,7 +423,7 @@ export default function Simulator({
                 <div key={ch.id} className={`${GLASS} space-y-3 p-5`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="font-semibold text-slate-900">{ch.name}</h4>
+                      <h4 className="font-semibold text-white">{ch.name}</h4>
                       <Badge
                         variant="outline"
                         className={`rounded-full capitalize ${CONFIDENCE_BADGE[ch.confidence] ?? CONFIDENCE_BADGE.low}`}
@@ -431,7 +431,7 @@ export default function Simulator({
                         {ch.confidence} confidence
                       </Badge>
                     </div>
-                    <span className="text-sm font-semibold tabular-nums text-emerald-700">
+                    <span className="text-sm font-semibold tabular-nums text-primary-foreground">
                       {money(spend, currency)}
                     </span>
                   </div>
@@ -449,7 +449,7 @@ export default function Simulator({
                     className="py-1"
                   />
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <span className="tabular-nums">
                       ~{count(c?.customers ?? 0, 1)} new customers
                     </span>
@@ -460,7 +460,7 @@ export default function Simulator({
                       {count(c?.clicks ?? 0, 0)} visitors
                     </span>
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-500">{ch.rationale}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{ch.rationale}</p>
                 </div>
               );
             })}
@@ -485,13 +485,13 @@ export default function Simulator({
               label="ROI"
               value={pct(totals.roiPct)}
               rangeText={`${pct(range.low.totals.roiPct)} to ${pct(range.high.totals.roiPct)}`}
-              valueClass={totals.roiPct >= 0 ? "text-emerald-700" : "text-red-600"}
+              valueClass={totals.roiPct >= 0 ? "text-primary-foreground" : "text-destructive"}
               badge={
                 <Badge
                   className={`rounded-full px-2 py-0 text-[10px] font-semibold ${
                     totals.roiPct >= 0
-                      ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
-                      : "bg-red-100 text-red-700 hover:bg-red-100"
+                      ? "bg-primary/20 text-primary-foreground hover:bg-primary/20"
+                      : "bg-destructive/20 text-destructive hover:bg-destructive/20"
                   }`}
                 >
                   {totals.roiPct >= 0 ? "Profitable" : "Negative"}
@@ -503,13 +503,13 @@ export default function Simulator({
           {/* F. Return curve */}
           <section className={`${GLASS} space-y-3 p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="flex items-center gap-2 font-semibold text-slate-900">
-                <BarChart3 className="h-4 w-4 text-emerald-600" />
+              <h4 className="flex items-center gap-2 font-semibold text-white">
+                <BarChart3 className="h-4 w-4 text-primary-foreground" />
                 Return curve
               </h4>
-              <div className="flex items-center gap-4 text-xs text-slate-500">
+              <div className="flex items-center gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
-                  <span className="h-0.5 w-5 rounded-full bg-emerald-500" aria-hidden />
+                  <span className="h-0.5 w-5 rounded-full bg-primary/200" aria-hidden />
                   Revenue
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -526,7 +526,7 @@ export default function Simulator({
               currentSpend={totals.spend}
               currency={currency}
             />
-            <p className="text-xs leading-relaxed text-slate-500">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Each point scales every channel budget together, from zero to 1.5× the
               current plan. Extra spend returns less as channels saturate.
             </p>
@@ -535,7 +535,7 @@ export default function Simulator({
           {/* G. Assumptions */}
           <section className={`${GLASS} space-y-5 p-6`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h4 className="text-lg font-semibold tracking-tight text-slate-900">
+              <h4 className="text-lg font-semibold tracking-tight text-white">
                 Assumptions
               </h4>
               <Button
@@ -544,7 +544,7 @@ export default function Simulator({
                   if (baseAssumptions) setAssumptions(baseAssumptions);
                 }}
                 disabled={!baseAssumptions}
-                className="h-8 rounded-full border-slate-200 bg-white/80 px-3 text-xs font-medium text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+                className="h-8 rounded-full border-border bg-card/80 px-3 text-xs font-medium text-muted-foreground hover:border-primary hover:bg-primary/20 hover:text-primary-foreground"
               >
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                 Reset assumptions
@@ -585,8 +585,8 @@ export default function Simulator({
               />
             </div>
 
-            <div className="space-y-4 border-t border-slate-100 pt-4">
-              <p className="text-sm font-semibold text-slate-700">Channel assumptions</p>
+            <div className="space-y-4 border-t border-border pt-4">
+              <p className="text-sm font-semibold text-muted-foreground">Channel assumptions</p>
               {visibleChannels.map((ch) => (
                 <div key={ch.id} className="grid gap-4 sm:grid-cols-2">
                   <AssumptionField
@@ -615,19 +615,19 @@ export default function Simulator({
 
           {/* H. Risks and summary */}
           <section className={`${GLASS} space-y-4 p-6`}>
-            <h4 className="text-lg font-semibold tracking-tight text-slate-900">
+            <h4 className="text-lg font-semibold tracking-tight text-white">
               What could go wrong
             </h4>
             <ul className="space-y-2">
               {a.risks.map((r) => (
-                <li key={r} className="flex gap-2 text-sm leading-relaxed text-slate-700">
+                <li key={r} className="flex gap-2 text-sm leading-relaxed text-muted-foreground">
                   <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                   <span>{r}</span>
                 </li>
               ))}
             </ul>
             {a.summary && (
-              <p className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-sm leading-relaxed text-slate-700">
+              <p className="rounded-xl border border-primary/30 bg-primary/20/60 p-3 text-sm leading-relaxed text-muted-foreground">
                 {a.summary}
               </p>
             )}
@@ -640,8 +640,8 @@ export default function Simulator({
               onClick={copySummary}
               className={`h-10 rounded-full px-4 font-medium transition-all ${
                 copied
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                  : "border-slate-200 bg-white/80 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+                  ? "border-primary bg-primary/20 text-primary-foreground"
+                  : "border-border bg-card/80 text-muted-foreground hover:border-primary hover:bg-primary/20 hover:text-primary-foreground"
               }`}
             >
               {copied ? (
@@ -654,17 +654,17 @@ export default function Simulator({
           </div>
 
           <details className={`${GLASS} group p-5`}>
-            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-slate-700 marker:hidden">
-              <Info className="h-4 w-4 text-emerald-600" />
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-muted-foreground marker:hidden">
+              <Info className="h-4 w-4 text-primary-foreground" />
               How this works
-              <span className="ml-auto text-xs font-normal text-slate-400 group-open:hidden">
+              <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">
                 Show
               </span>
-              <span className="ml-auto hidden text-xs font-normal text-slate-400 group-open:inline">
+              <span className="ml-auto hidden text-xs font-normal text-muted-foreground group-open:inline">
                 Hide
               </span>
             </summary>
-            <div className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
+            <div className="mt-3 space-y-2 text-sm leading-relaxed text-muted-foreground">
               <p>
                 Gemini returns structured assumptions once, when you build the model:
                 channel costs, conversion rates and how spend saturates.
@@ -689,7 +689,7 @@ function Kpi({
   label,
   value,
   rangeText,
-  valueClass = "text-slate-900",
+  valueClass = "text-white",
   badge,
 }: {
   label: string;
@@ -701,14 +701,14 @@ function Kpi({
   return (
     <div className={`${GLASS} space-y-1 p-4`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-slate-500">{label}</span>
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
         {badge}
       </div>
       <div className={`text-xl font-bold tracking-tight tabular-nums sm:text-2xl ${valueClass}`}>
         {value}
       </div>
       {rangeText && (
-        <div className="text-[11px] text-slate-400 tabular-nums">{rangeText}</div>
+        <div className="text-[11px] text-muted-foreground tabular-nums">{rangeText}</div>
       )}
     </div>
   );
@@ -739,7 +739,7 @@ function AssumptionField({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <Label htmlFor={id} className="text-sm font-medium text-slate-700">
+        <Label htmlFor={id} className="text-sm font-medium text-muted-foreground">
           {label}
         </Label>
         {source && (
@@ -747,8 +747,8 @@ function AssumptionField({
             variant="outline"
             className={`rounded-full px-2 py-0 text-[10px] font-medium ${
               source === "input"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                : "border-slate-200 bg-slate-50 text-slate-600"
+                ? "border-primary/30 bg-primary/20 text-primary-foreground"
+                : "border-border bg-slate-50 text-muted-foreground"
             }`}
           >
             {source === "input" ? "From your description" : "Assumed"}
@@ -764,9 +764,9 @@ function AssumptionField({
         max={max}
         step={step}
         onChange={(e) => onChange(numberOr(e.target.value, safeValue))}
-        className="h-9 rounded-lg border-slate-200 bg-white/90 tabular-nums focus-visible:border-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-500/20"
+        className="h-9 rounded-lg border-border bg-card/90 tabular-nums focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
       />
-      {note && <p className="text-xs leading-relaxed text-slate-400">{note}</p>}
+      {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -848,7 +848,7 @@ function ReturnCurve({
             y1={t.y}
             x2={W - padR}
             y2={t.y}
-            stroke="#e2e8f0"
+            stroke="var(--border)"
             strokeWidth="1"
           />
           <text
@@ -856,7 +856,7 @@ function ReturnCurve({
             y={t.y + 3}
             textAnchor="end"
             fontSize="10"
-            fill="#94a3b8"
+            fill="var(--muted-foreground)"
           >
             {currency}
             {compact(t.v)}
@@ -870,30 +870,30 @@ function ReturnCurve({
           y={H - 10}
           textAnchor={t.x === padL ? "start" : t.x === W - padR ? "end" : "middle"}
           fontSize="10"
-          fill="#94a3b8"
+          fill="var(--muted-foreground)"
         >
           {currency}
           {compact(t.v)}
         </text>
       ))}
 
-      <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#cbd5e1" strokeWidth="1" />
+      <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="var(--border)" strokeWidth="1" />
       <line
         x1={padL}
         y1={padT + plotH}
         x2={W - padR}
         y2={padT + plotH}
-        stroke="#cbd5e1"
+        stroke="var(--border)"
         strokeWidth="1"
       />
 
       {maxX > 0 && (
         <>
-          <path d={revenuePath} fill="none" stroke="#059669" strokeWidth="2.5" strokeLinejoin="round" />
+          <path d={revenuePath} fill="none" stroke="var(--primary)" strokeWidth="2.5" strokeLinejoin="round" />
           <path
             d={spendPath}
             fill="none"
-            stroke="#f59e0b"
+            stroke="var(--chart-5)"
             strokeWidth="2"
             strokeDasharray="5 4"
             strokeLinejoin="round"
@@ -912,15 +912,15 @@ function ReturnCurve({
               cx={markerX}
               cy={y(markerPoint.revenue)}
               r="4"
-              fill="#059669"
-              stroke="#ffffff"
+              fill="var(--primary)"
+              stroke="var(--primary-foreground)"
               strokeWidth="2"
             />
           )}
         </>
       )}
       {maxX <= 0 && (
-        <text x={W / 2} y={H / 2} textAnchor="middle" fontSize="12" fill="#94a3b8">
+        <text x={W / 2} y={H / 2} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">
           Move a slider to see the curve
         </text>
       )}

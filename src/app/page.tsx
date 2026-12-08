@@ -94,31 +94,31 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Overview</h2>
-        <p className="text-slate-600 mb-4">
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Overview</h2>
+        <p className="text-muted-foreground mb-4">
           Welcome to MarketMate AI. Connect your business description or load the sample to get started.
         </p>
         {data ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <GlassCard>
-              <h3 className="text-sm text-slate-500 uppercase tracking-wider mb-2">Health Score</h3>
-              <p className="text-2xl font-bold text-slate-900">{health}</p>
+            <GlassCard className="bg-primary text-primary-foreground rounded-2xl p-4 flex-col gap-2">
+              <h3 className="text-xs font-medium uppercase tracking-wider mb-1">Health Score</h3>
+              <p className="text-2xl font-bold">{health}</p>
             </GlassCard>
             {captions.length > 0 && (
-              <GlassCard>
-                <h3 className="text-sm text-slate-500 uppercase tracking-wider mb-2">Captions Generated</h3>
-                <p className="text-slate-600">{captions.length} captions</p>
+              <GlassCard className="bg-secondary text-white rounded-2xl p-4 flex-col gap-2">
+                <h3 className="text-xs font-medium uppercase tracking-wider mb-1">Captions Generated</h3>
+                <p className="text-lg font-bold">{captions.length} captions</p>
               </GlassCard>
             )}
             {simChannels.length > 0 && (
-              <GlassCard>
-                <h3 className="text-sm text-slate-500 uppercase tracking-wider mb-2">Channels</h3>
-                <p className="text-slate-600">{simChannels.length} channels</p>
+              <GlassCard className="bg-card text-muted-foreground rounded-2xl p-4 flex-col gap-2">
+                <h3 className="text-xs font-medium uppercase tracking-wider mb-1">Channels</h3>
+                <p className="text-lg font-bold">{simChannels.length} channels</p>
               </GlassCard>
             )}
           </div>
         ) : (
-          <p className="text-slate-500 text-sm">Load a business description to see overview metrics.</p>
+          <p className="text-muted-foreground text-sm">Load a business description to see overview metrics.</p>
         )}
       </section>
     );
@@ -129,16 +129,16 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Captions</h2>
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Captions</h2>
         {loading ? (
-          <p className="text-slate-500">Generating captions…</p>
+          <p className="text-muted-foreground">Generating captions…</p>
         ) : data == null ? (
-          <p className="text-slate-500 text-sm">Enter a business description above.</p>
+          <p className="text-muted-foreground text-sm">Enter a business description above.</p>
         ) : (
           <div className="space-y-3 max-h-80 overflow-y-auto">
             {captions.map((c, i) => (
               <div key={i} className="glassmorphism p-3 rounded border">
-                <p className="text-slate-700">{c.text}</p>
+                <p className="text-muted-foreground">{c.text}</p>
               </div>
             ))}
           </div>
@@ -154,7 +154,7 @@ export default function Page() {
           />
           <button
             onClick={() => handleRun(lastInput || "")}
-            className="btn-primary"
+            className="btn-primary h-20 w-full rounded-full"
             disabled={!lastInput || lastInput.trim().length === 0}
           >
             Generate
@@ -169,20 +169,20 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Audience</h2>
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Audience</h2>
         {data == null ? (
-          <p className="text-slate-500 text-sm">Enter a business description to see audience insights.</p>
+          <p className="text-muted-foreground text-sm">Enter a business description to see audience insights.</p>
         ) : (
           <div className="space-y-3">
             {audiences.map((a, i) => (
               <div key={i} className="glassmorphism p-3 rounded border">
-                <p className="font-medium text-slate-900">{a.name || `Segment ${i + 1}`}</p>
-                <p className="text-slate-600 small">{a.description || ""}</p>
+                <p className="font-medium text-white">{a.name || `Segment ${i + 1}`}</p>
+                <p className="text-muted-foreground small">{a.description || ""}</p>
               </div>
             ))}
           </div>
         )}
-        <p className="text-slate-500 text-sm small mt-2">
+        <p className="text-muted-foreground text-sm small mt-2">
           Audience insights are derived from your business description.
         </p>
       </section>
@@ -194,23 +194,23 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Campaigns</h2>
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Campaigns</h2>
         {data == null ? (
-          <p className="text-slate-500 text-sm">Enter a business description to see campaign ideas.</p>
+          <p className="text-muted-foreground text-sm">Enter a business description to see campaign ideas.</p>
         ) : (
           <div className="space-y-3">
             {campaigns.map((c, i) => (
               <div key={i} className="glassmorphism p-3 rounded border">
-                <h3 className="font-medium text-slate-900">{c.name || `Campaign ${i + 1}`}</h3>
-                <p className="text-slate-600 small">{c.goal || ""}</p>
+                <h3 className="font-medium text-white">{c.name || `Campaign ${i + 1}`}</h3>
+                <p className="text-muted-foreground small">{c.goal || ""}</p>
                 {c.channels && c.channels.length > 0 && (
-                  <p className="text-slate-500 small">Channels: {c.channels.join(", ")}</p>
+                  <p className="text-muted-foreground small">Channels: {c.channels.join(", ")}</p>
                 )}
               </div>
             ))}
           </div>
         )}
-        <p className="text-slate-500 text-sm small mt-2">
+        <p className="text-muted-foreground text-sm small mt-2">
           Campaign ideas derive from your business description.
         </p>
       </section>
@@ -224,17 +224,17 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Simulator</h2>
-        <p className="text-slate-500 mb-4">
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Simulator</h2>
+        <p className="text-muted-foreground mb-4">
           Projected growth based on {channels.length} active channel(s).
         </p>
         {STAGES.map((s, i) => (
           <div key={i} className="glassmorphism p-3 rounded border mb-2">
-            <h3 className="text-sm text-slate-500 uppercase tracking-wider mb-1">{s}</h3>
-            <p className="text-slate-600">{i < stage ? "Completed" : "In progress"}</p>
+            <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-1">{s}</h3>
+            <p className="text-muted-foreground">{i < stage ? "Completed" : "In progress"}</p>
           </div>
         ))}
-        <p className="text-slate-500 text-sm mt-2">
+        <p className="text-muted-foreground text-sm mt-2">
           Stage progress is driven by the AI analysis of your business.
         </p>
       </section>
@@ -246,16 +246,16 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Content Calendar</h2>
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Content Calendar</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <GlassCard>
-            <h3 className="text-sm text-slate-500 uppercase tracking-wider mb-2">Suggested Time</h3>
-            <p className="text-2xl font-bold text-slate-900">{time || "—"}</p>
+            <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-2">Suggested Time</h3>
+            <p className="text-2xl font-bold text-white font-display uppercase tracking-tight">{time || "—"}</p>
           </GlassCard>
           {days !== null && days.length > 0 && (
             <GlassCard>
-              <h3 className="text-sm text-slate-500 uppercase tracking-wider mb-2">Days</h3>
-              <p className="text-slate-600">
+              <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-2">Days</h3>
+              <p className="text-muted-foreground">
                 {days.length === 7
                   ? "Every day"
                   : days.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ")}
@@ -263,7 +263,7 @@ export default function Page() {
             </GlassCard>
           )}
         </div>
-        <p className="text-slate-500 text-sm mt-4">
+        <p className="text-muted-foreground text-sm mt-4">
           Use the schedule planner to set posting times and generate an iCalendar file.
         </p>
       </section>
@@ -285,22 +285,22 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Caption Duel</h2>
-        <p className="text-slate-500 mb-4">
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Caption Duel</h2>
+        <p className="text-muted-foreground mb-4">
           Two captions scored against six criteria. Winner: <strong className="font-bold">{win}</strong>.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <GlassCard>
-            <h3 className="text-xs text-slate-500 uppercase tracking-wider mb-2">Caption A</h3>
+            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Caption A</h3>
             <p className="text-3xl font-bold">{totals.a}</p>
           </GlassCard>
           <GlassCard>
-            <h3 className="text-xs text-slate-500 uppercase tracking-wider mb-2">Caption B</h3>
+            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Caption B</h3>
             <p className="text-3xl font-bold">{totals.b}</p>
           </GlassCard>
         </div>
         <GlassCard className="mt-4">
-          <h3 className="text-sm text-slate-500 uppercase tracking-wider mb-2">Result</h3>
+          <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-2">Result</h3>
           <p className="text-2xl font-bold">{win === "Tie" ? "Tie" : win === "A" ? "A wins" : "B wins"}</p>
         </GlassCard>
       </section>
@@ -310,11 +310,11 @@ export default function Page() {
   function CompetitorView() {
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Competitor Ad Analysis</h2>
-        <p className="text-slate-500 mb-4">
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Competitor Ad Analysis</h2>
+        <p className="text-muted-foreground mb-4">
           Enter a business description to analyze competitor ad copy and positioning.
         </p>
-        <p className="text-slate-500 text-sm small">
+        <p className="text-muted-foreground text-sm small">
           Uses the competitor ad API route with saved-sample fallback (source: "saved").
         </p>
       </section>
@@ -329,30 +329,30 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Brand Kit</h2>
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Brand Kit</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <GlassCard>
             <div className="h-12 rounded-md mb-3" style={{ background: primary.swatches[0].hex }}></div>
-            <p className="text-xs text-slate-500 uppercase tracking-wider">{primary.name}</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">{primary.name}</p>
           </GlassCard>
           <GlassCard>
             <div className="h-12 rounded-md mb-3" style={{ background: primary.swatches[1].hex }}></div>
-            <p className="text-xs text-slate-500 uppercase tracking-wider">{primary.swatches[1].role}</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">{primary.swatches[1].role}</p>
           </GlassCard>
           <GlassCard>
             <div className="h-12 rounded-md mb-3" style={{ background: primary.swatches[2].hex }}></div>
-            <p className="text-xs text-slate-500 uppercase tracking-wider">{primary.swatches[2].role}</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">{primary.swatches[2].role}</p>
           </GlassCard>
           <GlassCard>
-            <p className="text-xs text-slate-500 uppercase tracking-wider">Monogram</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">Monogram</p>
             <p className="font-mono text-lg">{mono}</p>
           </GlassCard>
           <GlassCard>
-            <p className="text-xs text-slate-500 uppercase tracking-wider">WCAG Contrast</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">WCAG Contrast</p>
             <p className="font-mono text-lg">{c >= 4.5 ? "AA" : "FAIL"}</p>
           </GlassCard>
           <GlassCard>
-            <p className="text-xs text-slate-500 uppercase tracking-wider">WCAG Level</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">WCAG Level</p>
             <p className="font-mono text-lg">{wc}</p>
           </GlassCard>
         </div>
@@ -366,20 +366,20 @@ export default function Page() {
 
     return (
       <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-slate-900 mb-4">Export</h2>
+        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Export</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <GlassCard>
-            <h3 className="text-xs text-slate-500 uppercase tracking-wider mb-2">CSV</h3>
-            <pre className="text-xs text-slate-300 overflow-auto">{csv || "—"}</pre>
+            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">CSV</h3>
+            <pre className="text-xs text-muted-foreground overflow-auto">{csv || "—"}</pre>
             <button className="btn-secondary mt-2 w-full">Copy CSV</button>
           </GlassCard>
           <GlassCard>
-            <h3 className="text-xs text-slate-500 uppercase tracking-wider mb-2">JSON</h3>
-            <pre className="text-xs text-slate-300 overflow-auto">{json || "—"}</pre>
+            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">JSON</h3>
+            <pre className="text-xs text-muted-foreground overflow-auto">{json || "—"}</pre>
             <button className="btn-secondary mt-2 w-full">Copy JSON</button>
           </GlassCard>
         </div>
-        <p className="text-slate-500 text-sm small mt-4">
+        <p className="text-muted-foreground text-sm small mt-4">
           Exported data includes the full dashboard with profile, captions, campaigns, and analytics.
         </p>
       </section>
@@ -408,7 +408,7 @@ export default function Page() {
       {/* TopBar */}
       <header className={`${GLASS} ${RISE} fixed top-0 left-0 right-0 z-30 border-b border-border/50`}>
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-slate-900">MarketMate AI</h1>
+          <h1 className="text-xl font-bold text-white font-display uppercase tracking-tight">MarketMate AI</h1>
           <div className="flex items-center gap-3">
             <button
               onClick={() => setShowPalette(true)}
@@ -439,8 +439,8 @@ export default function Page() {
                   onClick={() => setActive(item.key)}
                   className={`w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-primary/20 text-primary"
-                      : "text-slate-500 hover:bg-border/30"
+                      ? "bg-primary text-primary-foreground rounded-full"
+                      : "text-muted-foreground hover:bg-border/30 hover:text-white"
                   }`}
                   aria-pressed={isActive}
                 >
@@ -454,11 +454,11 @@ export default function Page() {
 
       {/* MobileNav */}
       <button
-        className="md:hidden fixed bottom-4 right-4 p-3 rounded-lg glow-border z-30"
+        className="md:hidden fixed bottom-4 right-4 rounded-full bg-white/10 backdrop-blur p-2 z-30"
         aria-label="Open navigation"
         onClick={() => setShowPalette(true)}
       >
-        <svg className="w-6 h-6 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
         </svg>
       </button>
@@ -476,7 +476,7 @@ export default function Page() {
             <div className="p-4 border-b border-border/50">
               <input
                 autoFocus
-                className="w-full bg-transparent outline-none text-slate-900"
+                className="w-full bg-transparent outline-none text-white"
                 placeholder="Search commands…"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -498,7 +498,7 @@ export default function Page() {
                     className="w-full text-left px-3 py-2 rounded-md hover:bg-border/30 transition-colors text-sm"
                   >
                     {item.label}
-                    <span className="text-xs text-slate-500 ml-2">{item.description}</span>
+                    <span className="text-xs text-muted-foreground ml-2">{item.description}</span>
                   </button>
                 </li>
               ))}
@@ -508,11 +508,11 @@ export default function Page() {
       )}
 
       {/* Main content */}
-      <main className="md:ml-64 min-h-screen pt-14">
+      <main className="md:ml-64 min-h-screen pt-14 atmosphere">
         <div className="max-w-4xl mx-auto px-4 py-6">
           {loading && (
             <div className="mb-4">
-              <p className="text-slate-500 text-sm">{STAGES[stage] || "Working…"}</p>
+              <p className="text-muted-foreground text-sm">{STAGES[stage] || "Working…"}</p>
               <div className="h-1 bg-border/30 rounded-full overflow-hidden mt-2">
                 <div
                   className="h-full bg-primary transition-all duration-300"
