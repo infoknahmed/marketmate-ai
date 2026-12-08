@@ -344,7 +344,7 @@ export default function AnalyticsPage() {
             </Panel>
           ) : null}
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Panel className="space-y-4">
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Revenue and spend trend
@@ -615,7 +615,7 @@ export default function AnalyticsPage() {
         </>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Panel className="space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Add a result
