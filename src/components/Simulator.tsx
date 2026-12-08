@@ -77,9 +77,11 @@ function numberOr(value: string, fallback: number): number {
 export default function Simulator({
   input,
   channels,
+  onModel,
 }: {
   input: string;
   channels: string[];
+  onModel?: (model: SimAssumptions) => void;
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [assumptions, setAssumptions] = useState<SimAssumptions | null>(null);
@@ -136,7 +138,8 @@ export default function Simulator({
     setSimSource(source);
     setAllocation(scenarioAllocation(safe, 1));
     setStatus("ready");
-  }, []);
+    onModel?.(safe);
+  }, [onModel]);
 
   const buildModel = useCallback(async () => {
     if (!input.trim()) return;
@@ -285,7 +288,7 @@ export default function Simulator({
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-sm">
             <TrendingUp className="h-5 w-5" />
           </span>
-          <h3 className="text-lg font-semibold tracking-tight text-white">
+          <h3 className="text-lg font-semibold tracking-tight text-foreground">
             Growth simulator
           </h3>
           {status === "ready" && simSource === "saved" && (
@@ -314,7 +317,7 @@ export default function Simulator({
           <Button
             onClick={buildModel}
             disabled={status === "loading" || !input.trim()}
-            className="h-11 rounded-xl bg-gradient-to-r from-primary to-primary/80 px-6 font-semibold text-white shadow-md shadow-primary/20 transition-all hover:-translate-y-0.5 hover:from-primary hover:to-primary/80 hover:shadow-lg disabled:translate-y-0 disabled:opacity-60"
+            className="h-11 rounded-xl bg-gradient-to-r from-primary to-primary/80 px-6 font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:-translate-y-0.5 hover:from-primary hover:to-primary/80 hover:shadow-lg disabled:translate-y-0 disabled:opacity-60"
           >
             {status === "loading" ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -423,7 +426,7 @@ export default function Simulator({
                 <div key={ch.id} className={`${GLASS} space-y-3 p-5`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="font-semibold text-white">{ch.name}</h4>
+                      <h4 className="font-semibold text-foreground">{ch.name}</h4>
                       <Badge
                         variant="outline"
                         className={`rounded-full capitalize ${CONFIDENCE_BADGE[ch.confidence] ?? CONFIDENCE_BADGE.low}`}
@@ -503,7 +506,7 @@ export default function Simulator({
           {/* F. Return curve */}
           <section className={`${GLASS} space-y-3 p-5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="flex items-center gap-2 font-semibold text-white">
+              <h4 className="flex items-center gap-2 font-semibold text-foreground">
                 <BarChart3 className="h-4 w-4 text-primary-foreground" />
                 Return curve
               </h4>
@@ -514,7 +517,7 @@ export default function Simulator({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span
-                    className="h-0.5 w-5 rounded-full border-t-2 border-dashed border-amber-500"
+                    className="h-0.5 w-5 rounded-full border-t-2 border-dashed border-chart-5"
                     aria-hidden
                   />
                   Spend
@@ -535,7 +538,7 @@ export default function Simulator({
           {/* G. Assumptions */}
           <section className={`${GLASS} space-y-5 p-6`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h4 className="text-lg font-semibold tracking-tight text-white">
+              <h4 className="text-lg font-semibold tracking-tight text-foreground">
                 Assumptions
               </h4>
               <Button
@@ -615,13 +618,13 @@ export default function Simulator({
 
           {/* H. Risks and summary */}
           <section className={`${GLASS} space-y-4 p-6`}>
-            <h4 className="text-lg font-semibold tracking-tight text-white">
+            <h4 className="text-lg font-semibold tracking-tight text-foreground">
               What could go wrong
             </h4>
             <ul className="space-y-2">
               {a.risks.map((r) => (
                 <li key={r} className="flex gap-2 text-sm leading-relaxed text-muted-foreground">
-                  <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-chart-5" />
                   <span>{r}</span>
                 </li>
               ))}
@@ -689,7 +692,7 @@ function Kpi({
   label,
   value,
   rangeText,
-  valueClass = "text-white",
+  valueClass = "text-foreground",
   badge,
 }: {
   label: string;
@@ -748,7 +751,7 @@ function AssumptionField({
             className={`rounded-full px-2 py-0 text-[10px] font-medium ${
               source === "input"
                 ? "border-primary/30 bg-primary/20 text-primary-foreground"
-                : "border-border bg-slate-50 text-muted-foreground"
+                : "border-border bg-secondary text-muted-foreground"
             }`}
           >
             {source === "input" ? "From your description" : "Assumed"}

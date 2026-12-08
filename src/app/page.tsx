@@ -1,534 +1,624 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { usePlan } from "@/hooks/use-plan";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { STAGES, usePlan } from "@/hooks/use-plan";
 import { SAMPLE_INPUT } from "@/lib/sample";
-import { FALLBACK } from "@/lib/fallback";
-import type { Dashboard } from "@/lib/types";
-import { STAGES } from "@/hooks/use-plan";
-import { parseBestTime } from "@/lib/calendar";
-import { weightedTotals, winner } from "@/lib/duel";
-import { pickPalette, monogram, contrast, wcagLevel } from "@/lib/brand-kit";
-import { toCsv, toJson } from "@/lib/export";
+import {
+  dailyTrend,
+  diagnose,
+  forecastByChannel,
+  formatDelta,
+  formatMetric,
+  roas,
+  totalsOf,
+} from "@/lib/analytics";
+import { SAMPLE_RESULTS } from "@/lib/demo";
+import { SIM_FALLBACK } from "@/lib/sim-fallback";
+import { profileFromDashboard, profileIsEmpty } from "@/lib/profile";
+import { PRICING } from "@/lib/business-model";
+import {
+  getWorkspace,
+  seedDemoWorkspace,
+  useWorkspace,
+  writeWorkspace,
+} from "@/lib/workspace";
+import { Button } from "@/components/ui/button";
+import { TrendChart } from "@/components/charts";
+import { Panel, SampleBadge } from "@/components/workspace/ui";
 
-const GLASS = "glassmorphism";
-function GlassCard({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={GLASS + " p-4 rounded-lg " + className}>{children}</div>;
-}
-const RISE = "rise-up";
-
-const NAV_ITEMS = [
-  { key: "overview", label: "Plan", description: "Business profile & goals" },
-  { key: "captions", label: "Captions", description: "AI-generated captions" },
-  { key: "audience", label: "Audience", description: "Customer groups & personas" },
-  { key: "campaigns", label: "Campaigns", description: "Marketing campaigns & offers" },
-  { key: "simulator", label: "Simulator", description: "Growth projections & scenarios" },
-  { key: "calendar", label: "Calendar", description: "Content calendar & scheduling" },
-  { key: "duel", label: "Duel", description: "Caption battle & scoring" },
-  { key: "competitor", label: "Competitor", description: "Competitor ad analysis" },
-  { key: "brand", label: "Brand Kit", description: "Palette, monogram, WCAG checks" },
-  { key: "export", label: "Export", description: "Markdown, CSV, JSON download" },
+const NAV = [
+  { href: "/profile", label: "Profile" },
+  { href: "/campaigns", label: "Campaigns" },
+  { href: "/analytics", label: "Analytics" },
+  { href: "/business", label: "Business" },
 ];
 
-function arr<T>(x?: T[] | null): T[] {
-  return x != null ? (Array.isArray(x) ? x : [x]) : [];
-}
+const LOOP = [
+  {
+    step: "01",
+    title: "Plan",
+    body: "Name the business, category, audience, budget, goal and tone. The profile is the single source for everything else.",
+    href: "/profile",
+  },
+  {
+    step: "02",
+    title: "Post",
+    body: "Turn the plan into captions and a campaign, with editable copy in English, Hindi and Kannada.",
+    href: "/content",
+  },
+  {
+    step: "03",
+    title: "Measure",
+    body: "Enter results or import a CSV. CTR, conversion, cost per order and ROAS are computed locally.",
+    href: "/analytics",
+  },
+  {
+    step: "04",
+    title: "Fix",
+    body: "Anything more than 20% worse than forecast gets an evidence-backed fix, applied as a new version.",
+    href: "/analytics",
+  },
+];
 
-export default function Page() {
+const FEATURES = [
+  {
+    title: "Campaign Lab",
+    body: "Draft, Active and Completed states with an append-only version history.",
+    href: "/campaigns",
+    tag: "Version history",
+  },
+  {
+    title: "Results analytics",
+    body: "KPI tiles, trend, funnel, channel comparison and forecast vs actual.",
+    href: "/analytics",
+    tag: "CSV import",
+  },
+  {
+    title: "Margin-safe offers",
+    body: "The extra unit sales a discount needs before the margin is gone.",
+    href: "/offers",
+    tag: "Break-even",
+  },
+  {
+    title: "Audience cards",
+    body: "Needs, channels, message and offer per segment, with evidence from the brief.",
+    href: "/audiences",
+    tag: "No invented sizes",
+  },
+  {
+    title: "Local-language kit",
+    body: "Editable captions in three languages, with copy and a WhatsApp draft link.",
+    href: "/content",
+    tag: "EN · HI · KN",
+  },
+  {
+    title: "Business model",
+    body: "An editable revenue calculator and a fair category comparison.",
+    href: "/business",
+    tag: "Pro ₹499",
+  },
+];
+
+export default function LandingPage() {
   const plan = usePlan();
-  const { input, setInput, data, setData, source, setSource, loading, stage, error, setError, lastInput, setLastInput, run, loadSample } = plan;
-  const [active, setActive] = useState<string>("overview");
+  const { input, setInput, data, loading, stage, error, run } = plan;
+  const workspace = useWorkspace();
+  const router = useRouter();
+  const seededInput = useRef(false);
+  const [demoLoaded, setDemoLoaded] = useState(false);
 
-  // ?demo=1 loads sample on mount
+  const sampleActual = totalsOf(SAMPLE_RESULTS);
+  const sampleForecast = forecastByChannel(SAMPLE_RESULTS, SIM_FALLBACK);
+  const sampleDx = diagnose(sampleActual, sampleForecast?.totals ?? null);
+  const revenueDx = sampleDx.find((item) => item.key === "revenue");
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has("demo")) {
-      loadSample();
+      seedDemoWorkspace();
+      setDemoLoaded(true);
     }
-  }, [loadSample]);
-
-  // Handle view param from URL
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const q = params.get("view");
-    if (q && NAV_ITEMS.some((n) => n.key === q)) {
-      setActive(q);
+    if (!seededInput.current) {
+      seededInput.current = true;
+      const current = getWorkspace();
+      if (current.input && !input) setInput(current.input);
     }
-  }, [setActive]);
-
-  // Command palette Ctrl+K
-  const [showPalette, setShowPalette] = useState(false);
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        setShowPalette(true);
-      }
-      if (e.key === "Escape") {
-        setShowPalette(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    // Intentionally runs once on mount; the saved input is only seeded, never overwritten.
   }, []);
 
-  const handleRun = useCallback(
-    async (text: string) => {
-      if (!text.trim() || loading) return;
-      await run(text);
-    },
-    [loading, run]
-  );
+  useEffect(() => {
+    if (!data) return;
+    writeWorkspace((current) => ({
+      ...current,
+      dashboard: data,
+      input: input || current.input,
+      profile: profileIsEmpty(current.profile)
+        ? profileFromDashboard(data, input)
+        : current.profile,
+    }));
+  }, [data, input]);
 
-  // --- Views ---
+  const activePlan = data ?? workspace.dashboard;
 
-  function OverviewView() {
-    const scorecard = arr(data?.analytics?.scorecard);
-    const health = scorecard.length
-      ? Math.round(scorecard.reduce((a, c) => a + (Number(c.score) || 0), 0) / scorecard.length)
-      : Math.round(Number(data?.analytics?.healthScore) || 0);
-    const captions = arr(data?.captions);
-    const simChannels = Array.from(
-      new Set(arr(data?.campaigns).flatMap((c) => arr(c?.channels).filter((ch) => typeof ch === "string")))
-    );
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Overview</h2>
-        <p className="text-muted-foreground mb-4">
-          Welcome to MarketMate AI. Connect your business description or load the sample to get started.
-        </p>
-        {data ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <GlassCard className="bg-primary text-primary-foreground rounded-2xl p-4 flex-col gap-2">
-              <h3 className="text-xs font-medium uppercase tracking-wider mb-1">Health Score</h3>
-              <p className="text-2xl font-bold">{health}</p>
-            </GlassCard>
-            {captions.length > 0 && (
-              <GlassCard className="bg-secondary text-white rounded-2xl p-4 flex-col gap-2">
-                <h3 className="text-xs font-medium uppercase tracking-wider mb-1">Captions Generated</h3>
-                <p className="text-lg font-bold">{captions.length} captions</p>
-              </GlassCard>
-            )}
-            {simChannels.length > 0 && (
-              <GlassCard className="bg-card text-muted-foreground rounded-2xl p-4 flex-col gap-2">
-                <h3 className="text-xs font-medium uppercase tracking-wider mb-1">Channels</h3>
-                <p className="text-lg font-bold">{simChannels.length} channels</p>
-              </GlassCard>
-            )}
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-sm">Load a business description to see overview metrics.</p>
-        )}
-      </section>
-    );
+  function startDemo() {
+    const current = getWorkspace();
+    if (
+      current.dashboard &&
+      !window.confirm("Load the sample workspace? This replaces the saved plan in this browser.")
+    ) {
+      return;
+    }
+    seedDemoWorkspace();
+    router.push("/profile");
   }
-
-  function CaptionsView() {
-    const captions = arr(data?.captions);
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Captions</h2>
-        {loading ? (
-          <p className="text-muted-foreground">Generating captions…</p>
-        ) : data == null ? (
-          <p className="text-muted-foreground text-sm">Enter a business description above.</p>
-        ) : (
-          <div className="space-y-3 max-h-80 overflow-y-auto">
-            {captions.map((c, i) => (
-              <div key={i} className="glassmorphism p-3 rounded border">
-                <p className="text-muted-foreground">{c.text}</p>
-              </div>
-            ))}
-          </div>
-        )}
-        {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
-        <div className="mt-4 flex gap-2">
-          <input
-            value={lastInput || ""}
-            onChange={(e) => setLastInput(e.target.value)}
-            className="flex-1 border rounded p-2 focus-outline"
-            placeholder="Describe your business…"
-            onKeyDown={(e) => e.key === "Enter" && handleRun(lastInput || "")}
-          />
-          <button
-            onClick={() => handleRun(lastInput || "")}
-            className="btn-primary h-20 w-full rounded-full"
-            disabled={!lastInput || lastInput.trim().length === 0}
-          >
-            Generate
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  function AudienceView() {
-    const audiences = arr(data?.audiences);
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Audience</h2>
-        {data == null ? (
-          <p className="text-muted-foreground text-sm">Enter a business description to see audience insights.</p>
-        ) : (
-          <div className="space-y-3">
-            {audiences.map((a, i) => (
-              <div key={i} className="glassmorphism p-3 rounded border">
-                <p className="font-medium text-white">{a.name || `Segment ${i + 1}`}</p>
-                <p className="text-muted-foreground small">{a.description || ""}</p>
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="text-muted-foreground text-sm small mt-2">
-          Audience insights are derived from your business description.
-        </p>
-      </section>
-    );
-  }
-
-  function CampaignsView() {
-    const campaigns = arr(data?.campaigns);
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Campaigns</h2>
-        {data == null ? (
-          <p className="text-muted-foreground text-sm">Enter a business description to see campaign ideas.</p>
-        ) : (
-          <div className="space-y-3">
-            {campaigns.map((c, i) => (
-              <div key={i} className="glassmorphism p-3 rounded border">
-                <h3 className="font-medium text-white">{c.name || `Campaign ${i + 1}`}</h3>
-                <p className="text-muted-foreground small">{c.goal || ""}</p>
-                {c.channels && c.channels.length > 0 && (
-                  <p className="text-muted-foreground small">Channels: {c.channels.join(", ")}</p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="text-muted-foreground text-sm small mt-2">
-          Campaign ideas derive from your business description.
-        </p>
-      </section>
-    );
-  }
-
-  function Simulator() {
-    const channels = Array.from(
-      new Set(arr(data?.campaigns).flatMap((c) => arr(c?.channels).filter((ch) => typeof ch === "string")))
-    );
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Simulator</h2>
-        <p className="text-muted-foreground mb-4">
-          Projected growth based on {channels.length} active channel(s).
-        </p>
-        {STAGES.map((s, i) => (
-          <div key={i} className="glassmorphism p-3 rounded border mb-2">
-            <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-1">{s}</h3>
-            <p className="text-muted-foreground">{i < stage ? "Completed" : "In progress"}</p>
-          </div>
-        ))}
-        <p className="text-muted-foreground text-sm mt-2">
-          Stage progress is driven by the AI analysis of your business.
-        </p>
-      </section>
-    );
-  }
-
-  function CalendarView() {
-    const { days, time } = parseBestTime("Weekdays, 9:00 AM");
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Content Calendar</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <GlassCard>
-            <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-2">Suggested Time</h3>
-            <p className="text-2xl font-bold text-white font-display uppercase tracking-tight">{time || "—"}</p>
-          </GlassCard>
-          {days !== null && days.length > 0 && (
-            <GlassCard>
-              <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-2">Days</h3>
-              <p className="text-muted-foreground">
-                {days.length === 7
-                  ? "Every day"
-                  : days.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ")}
-              </p>
-            </GlassCard>
-          )}
-        </div>
-        <p className="text-muted-foreground text-sm mt-4">
-          Use the schedule planner to set posting times and generate an iCalendar file.
-        </p>
-      </section>
-    );
-  }
-
-  function DuelView() {
-    const rubric: any = [
-      { criterion: "Hook", a: 8, b: 7, note: "" },
-      { criterion: "Clarity", a: 7, b: 8, note: "" },
-      { criterion: "Call to action", a: 6, b: 6, note: "" },
-      { criterion: "Emotional pull", a: 5, b: 9, note: "" },
-      { criterion: "Platform fit", a: 6, b: 6, note: "" },
-      { criterion: "Brand fit", a: 7, b: 7, note: "" },
-    ] as const;
-
-    const totals = weightedTotals(rubric);
-    const win = winner(totals.a, totals.b);
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Caption Duel</h2>
-        <p className="text-muted-foreground mb-4">
-          Two captions scored against six criteria. Winner: <strong className="font-bold">{win}</strong>.
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <GlassCard>
-            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Caption A</h3>
-            <p className="text-3xl font-bold">{totals.a}</p>
-          </GlassCard>
-          <GlassCard>
-            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Caption B</h3>
-            <p className="text-3xl font-bold">{totals.b}</p>
-          </GlassCard>
-        </div>
-        <GlassCard className="mt-4">
-          <h3 className="text-sm text-muted-foreground uppercase tracking-wider mb-2">Result</h3>
-          <p className="text-2xl font-bold">{win === "Tie" ? "Tie" : win === "A" ? "A wins" : "B wins"}</p>
-        </GlassCard>
-      </section>
-    );
-  }
-
-  function CompetitorView() {
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Competitor Ad Analysis</h2>
-        <p className="text-muted-foreground mb-4">
-          Enter a business description to analyze competitor ad copy and positioning.
-        </p>
-        <p className="text-muted-foreground text-sm small">
-          Uses the competitor ad API route with saved-sample fallback (source: "saved").
-        </p>
-      </section>
-    );
-  }
-
-  function BrandKitView() {
-    const primary = pickPalette("cafe", "MarketMate");
-    const mono = monogram("MarketMate");
-    const c = contrast("#1e293b", "#f1f5f9");
-    const wc = wcagLevel(4.5);
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Brand Kit</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <GlassCard>
-            <div className="h-12 rounded-md mb-3" style={{ background: primary.swatches[0].hex }}></div>
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">{primary.name}</p>
-          </GlassCard>
-          <GlassCard>
-            <div className="h-12 rounded-md mb-3" style={{ background: primary.swatches[1].hex }}></div>
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">{primary.swatches[1].role}</p>
-          </GlassCard>
-          <GlassCard>
-            <div className="h-12 rounded-md mb-3" style={{ background: primary.swatches[2].hex }}></div>
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">{primary.swatches[2].role}</p>
-          </GlassCard>
-          <GlassCard>
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">Monogram</p>
-            <p className="font-mono text-lg">{mono}</p>
-          </GlassCard>
-          <GlassCard>
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">WCAG Contrast</p>
-            <p className="font-mono text-lg">{c >= 4.5 ? "AA" : "FAIL"}</p>
-          </GlassCard>
-          <GlassCard>
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">WCAG Level</p>
-            <p className="font-mono text-lg">{wc}</p>
-          </GlassCard>
-        </div>
-      </section>
-    );
-  }
-
-  function ExportView() {
-    const csv = toCsv(arr(data?.captions).map((x: any) => [String(x)]));
-    const json = toJson({ dashboard: data });
-
-    return (
-      <section className={`${GLASS} ${RISE} space-y-3 p-6`}>
-        <h2 className="text-xl font-semibold text-white font-display uppercase tracking-tight mb-4">Export</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <GlassCard>
-            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">CSV</h3>
-            <pre className="text-xs text-muted-foreground overflow-auto">{csv || "—"}</pre>
-            <button className="btn-secondary mt-2 w-full">Copy CSV</button>
-          </GlassCard>
-          <GlassCard>
-            <h3 className="text-xs text-muted-foreground uppercase tracking-wider mb-2">JSON</h3>
-            <pre className="text-xs text-muted-foreground overflow-auto">{json || "—"}</pre>
-            <button className="btn-secondary mt-2 w-full">Copy JSON</button>
-          </GlassCard>
-        </div>
-        <p className="text-muted-foreground text-sm small mt-4">
-          Exported data includes the full dashboard with profile, captions, campaigns, and analytics.
-        </p>
-      </section>
-    );
-  }
-
-  const ViewMap: Record<string, React.FC> = {
-    overview: OverviewView,
-    captions: CaptionsView,
-    audience: AudienceView,
-    campaigns: CampaignsView,
-    simulator: Simulator,
-    calendar: CalendarView,
-    duel: DuelView,
-    competitor: CompetitorView,
-    brand: BrandKitView,
-    export: ExportView,
-  };
-
-  const ViewComponent = ViewMap[active] || OverviewView;
-
-  // --- Shell ---
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* TopBar */}
-      <header className={`${GLASS} ${RISE} fixed top-0 left-0 right-0 z-30 border-b border-border/50`}>
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-white font-display uppercase tracking-tight">MarketMate AI</h1>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowPalette(true)}
-              className="p-2 rounded hover:bg-border/30 transition-colors"
-              aria-label="Open command palette (Ctrl+K)"
-            >
-              ↦
-            </button>
-            <button
-              onClick={loadSample}
-              className="btn-secondary text-sm"
-              disabled={loading}
-            >
-              Load Sample
-            </button>
-          </div>
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+          <Link href="/" className="font-display text-lg uppercase tracking-wide">
+            MarketMate<span className="text-primary">.</span>AI
+          </Link>
+          <nav aria-label="Main" className="ml-auto hidden items-center gap-1 md:flex">
+            {NAV.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <Link
+            href="/profile"
+            className="ml-auto inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:ml-0"
+          >
+            Open workspace
+          </Link>
         </div>
       </header>
 
-      {/* Sidebar (desktop) */}
-      <nav className={`${GLASS} ${RISE} fixed left-0 top-14 h-screen w-64 border-r border-border/50 overflow-y-auto z-20 hidden md:block`}>
-        <ul className="p-4 space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const isActive = active === item.key;
-            return (
-              <li key={item.key}>
-                <button
-                  onClick={() => setActive(item.key)}
-                  className={`w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-primary text-primary-foreground rounded-full"
-                      : "text-muted-foreground hover:bg-border/30 hover:text-white"
-                  }`}
-                  aria-pressed={isActive}
-                >
-                  {item.label}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <main>
+        {/* Hero */}
+        <section className="atmosphere relative overflow-hidden">
+          <div className="mx-auto grid max-w-7xl gap-10 px-4 pb-16 pt-10 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:pb-24 lg:pt-16">
+            <div className="relative z-10 space-y-6">
+              <p className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+                Closed-loop marketing
+              </p>
+              <h1 className="font-display uppercase leading-[0.8] tracking-tight text-foreground text-[clamp(3.4rem,11vw,8.5rem)]">
+                Plan.
+                <br />
+                Post.
+                <br />
+                <span className="text-primary">Measure.</span>
+                <br />
+                Fix.
+              </h1>
+              <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                One description in. A measurable marketing loop out. Every number is computed in
+                TypeScript; the AI only explains and writes.
+              </p>
 
-      {/* MobileNav */}
-      <button
-        className="md:hidden fixed bottom-4 right-4 rounded-full bg-white/10 backdrop-blur p-2 z-30"
-        aria-label="Open navigation"
-        onClick={() => setShowPalette(true)}
-      >
-        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-        </svg>
-      </button>
-
-      {/* Command Palette */}
-      {showPalette && (
-        <div
-          className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-start justify-center pt-20"
-          onClick={() => setShowPalette(false)}
-        >
-          <div
-            className={`${GLASS} ${RISE} w-full max-w-md rounded-lg border border-border/50 shadow-2xl`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-4 border-b border-border/50">
-              <input
-                autoFocus
-                className="w-full bg-transparent outline-none text-white"
-                placeholder="Search commands…"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    const match = NAV_ITEMS.find((n) => n.label.toLowerCase().includes((e.target as HTMLInputElement).value.toLowerCase()));
-                    if (match) setActive(match.key);
-                    setShowPalette(false);
-                  }
+              <form
+                className="space-y-3 rounded-3xl border border-border bg-card/80 p-4 shadow-[0_0_60px_rgba(204,255,0,0.06)] backdrop-blur sm:p-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!loading) void run(input);
                 }}
-              />
-            </div>
-            <ul className="max-h-64 overflow-y-auto p-2">
-              {NAV_ITEMS.map((item) => (
-                <li key={item.key}>
-                  <button
-                    onClick={() => {
-                      setActive(item.key);
-                      setShowPalette(false);
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-md hover:bg-border/30 transition-colors text-sm"
-                  >
-                    {item.label}
-                    <span className="text-xs text-muted-foreground ml-2">{item.description}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
-      {/* Main content */}
-      <main className="md:ml-64 min-h-screen pt-14 atmosphere">
-        <div className="max-w-4xl mx-auto px-4 py-6">
-          {loading && (
-            <div className="mb-4">
-              <p className="text-muted-foreground text-sm">{STAGES[stage] || "Working…"}</p>
-              <div className="h-1 bg-border/30 rounded-full overflow-hidden mt-2">
-                <div
-                  className="h-full bg-primary transition-all duration-300"
-                  style={{ width: `${((stage + 1) / STAGES.length) * 100}%` }}
+              >
+                <label
+                  htmlFor="business-input"
+                  className="block text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground"
+                >
+                  Describe your business
+                </label>
+                <textarea
+                  id="business-input"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value.slice(0, 8000))}
+                  rows={4}
+                  placeholder="What you sell, where you are, who buys, your budget and your goal…"
+                  className="w-full resize-y rounded-2xl border border-border bg-background/60 px-3 py-3 text-sm leading-relaxed text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                 />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="submit"
+                    disabled={loading || !input.trim()}
+                    className="h-11 rounded-full px-6 text-sm font-bold"
+                  >
+                    {loading ? "Working…" : "Generate my plan"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setInput(SAMPLE_INPUT);
+                    }}
+                    className="h-11 rounded-full px-5 text-sm"
+                  >
+                    Use sample business
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={startDemo}
+                    className="inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Try the demo
+                  </button>
+                </div>
+                {loading ? (
+                  <div aria-live="polite" className="space-y-2">
+                    <p className="text-xs text-muted-foreground">{STAGES[stage] || "Working…"}</p>
+                    <div className="h-1 overflow-hidden rounded-full bg-secondary">
+                      <div
+                        className="h-full bg-primary transition-all duration-500"
+                        style={{ width: `${((stage + 1) / STAGES.length) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+                {error ? (
+                  <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {error}
+                  </p>
+                ) : null}
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  No account needed. Your plan is saved in this browser. Demo data is labelled and
+                  never leaves the device.
+                </p>
+              </form>
+
+              {demoLoaded && workspace.dashboard ? (
+                <p className="text-xs font-semibold text-primary">
+                  Sample workspace loaded. Open the workspace to walk the whole loop.
+                </p>
+              ) : null}
+            </div>
+
+            {/* Floating sample previews */}
+            <div className="relative z-10 mx-auto grid w-full max-w-md gap-3 lg:max-w-none">
+              <div className="floating-card rotate-[-2deg] rounded-3xl border border-border bg-card p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                    Sample campaign
+                  </p>
+                  <SampleBadge />
+                </div>
+                <p className="mt-2 font-display text-xl uppercase tracking-tight">
+                  Afternoon Rescue
+                </p>
+                <p className="text-xs text-muted-foreground">Active · v2 · 14 days</p>
+                <div className="mt-3 flex items-end gap-3">
+                  <span className="font-display text-3xl text-primary">+50%</span>
+                  <span className="pb-1 text-xs text-muted-foreground">
+                    extra units needed at 20% off
+                  </span>
+                </div>
+              </div>
+
+              <div className="floating-card translate-x-2 rotate-[1.5deg] rounded-3xl border border-border bg-card p-4 sm:translate-x-8">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                    Sample results
+                  </p>
+                  <SampleBadge />
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Spend</p>
+                    <p className="text-sm font-bold tabular-nums">
+                      {formatMetric("spend", sampleActual.spend)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">Revenue</p>
+                    <p className="text-sm font-bold tabular-nums">
+                      {formatMetric("revenue", sampleActual.revenue)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">ROAS</p>
+                    <p className="text-sm font-bold tabular-nums text-primary">
+                      {formatMetric("roas", roas(sampleActual))}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="floating-card -rotate-[1deg] rounded-3xl border border-primary/40 bg-primary/5 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+                    Sample diagnosis
+                  </p>
+                  <SampleBadge />
+                </div>
+                <p className="mt-2 text-sm font-semibold text-foreground">
+                  Revenue is {revenueDx ? Math.abs(revenueDx.gapPct ?? 0).toFixed(0) : "—"}% worse
+                  than forecast.
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Evidence: {formatMetric("revenue", sampleActual.revenue)} against{" "}
+                  {formatMetric("revenue", revenueDx?.forecast ?? null)} forecast. Likely cause is a
+                  hypothesis; the action is one change.
+                </p>
               </div>
             </div>
-          )}
-          {error && (
-            <div className="mb-4 p-3 rounded bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-              {error}
+          </div>
+
+          {activePlan ? (
+            <div className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">
+              <Panel id="plan-result" className="border-primary/30 bg-primary/5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+                      Plan ready
+                    </p>
+                    <h2 className="font-display text-2xl uppercase tracking-tight">
+                      {activePlan.profile.businessName}
+                    </h2>
+                    <p className="max-w-xl text-sm text-muted-foreground">
+                      {activePlan.profile.tagline}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {activePlan.audiences.length} audiences · {activePlan.captions.length} captions ·{" "}
+                      {activePlan.campaigns.length} campaigns · health {activePlan.analytics.healthScore}/100
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/profile"
+                      className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground"
+                    >
+                      Open profile
+                    </Link>
+                    <Link
+                      href="/analytics"
+                      className="inline-flex h-10 items-center rounded-full border border-border px-5 text-sm font-medium hover:border-primary hover:text-primary"
+                    >
+                      Measure results
+                    </Link>
+                  </div>
+                </div>
+              </Panel>
             </div>
-          )}
-          <ViewComponent />
-        </div>
+          ) : null}
+        </section>
+
+        {/* Four-step loop */}
+        <section id="loop" className="border-t border-border/70">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+                  The loop
+                </p>
+                <h2 className="mt-2 font-display text-4xl uppercase leading-none tracking-tight sm:text-5xl">
+                  Plan. Post. Measure. Fix.
+                </h2>
+              </div>
+              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                The last step feeds the next plan. Nothing is overwritten, so you can compare the
+                old version with the new one.
+              </p>
+            </div>
+            <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {LOOP.map((item) => (
+                <li key={item.step}>
+                  <Link
+                    href={item.href}
+                    className="group flex h-full flex-col gap-3 rounded-3xl border border-border bg-card p-5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="font-display text-3xl text-primary">{item.step}</span>
+                    <h3 className="font-display text-2xl uppercase tracking-tight">{item.title}</h3>
+                    <p className="text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+                    <span className="mt-auto text-xs font-semibold text-primary opacity-0 transition-opacity group-hover:opacity-100">
+                      Open →
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* Features */}
+        <section className="border-t border-border/70">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+              In the workspace
+            </p>
+            <h2 className="mt-2 max-w-3xl font-display text-4xl uppercase leading-none tracking-tight sm:text-5xl">
+              Seven routes, one loop
+            </h2>
+            <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map((feature) => (
+                <Link
+                  key={feature.title}
+                  href={feature.href}
+                  className="group flex flex-col gap-3 rounded-3xl border border-border bg-card p-5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="w-fit rounded-full border border-border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                    {feature.tag}
+                  </span>
+                  <h3 className="text-lg font-semibold text-foreground">{feature.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
+                  <span className="mt-auto text-sm font-semibold text-primary">
+                    Open {feature.title} →
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Forecast vs actual preview */}
+        <section className="border-t border-border/70">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+                Forecast vs actual
+              </p>
+              <SampleBadge />
+            </div>
+            <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <h2 className="max-w-2xl font-display text-4xl uppercase leading-none tracking-tight sm:text-5xl">
+                The gap is the work
+              </h2>
+              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                The same TypeScript functions that power the analytics page, run on labelled sample
+                results. The simulator assumptions supply the forecast.
+              </p>
+            </div>
+
+            <div className="mt-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+              <Panel>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    Sample trend
+                  </h3>
+                  <SampleBadge />
+                </div>
+                <div className="mt-4">
+                  <TrendChart points={dailyTrend(SAMPLE_RESULTS)} />
+                </div>
+              </Panel>
+              <Panel className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    Revenue gap
+                  </h3>
+                  <SampleBadge />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl border border-border bg-background/40 p-3">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Actual</p>
+                    <p className="text-lg font-bold tabular-nums">
+                      {formatMetric("revenue", sampleActual.revenue)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-border bg-background/40 p-3">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Forecast</p>
+                    <p className="text-lg font-bold tabular-nums">
+                      {formatMetric("revenue", sampleForecast?.totals.revenue ?? null)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-3">
+                    <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Gap</p>
+                    <p className="text-lg font-bold tabular-nums text-destructive">
+                      {formatDelta(revenueDx?.gapPct ?? null, 0)}
+                    </p>
+                  </div>
+                </div>
+                <ul className="space-y-2 text-sm leading-relaxed text-muted-foreground">
+                  <li>
+                    <span className="font-semibold text-foreground">Rule:</span> flag a metric more
+                    than 20% worse than forecast.
+                  </li>
+                  <li>
+                    <span className="font-semibold text-foreground">Guard:</span> under 100
+                    impressions or 30 clicks, the metric says “Not enough data”.
+                  </li>
+                  <li>
+                    <span className="font-semibold text-foreground">Output:</span> evidence, a
+                    hypothesis and one action that creates a new campaign version.
+                  </li>
+                </ul>
+              </Panel>
+            </div>
+          </div>
+        </section>
+
+        {/* Pricing */}
+        <section className="border-t border-border/70">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+              Proposed pricing
+            </p>
+            <h2 className="mt-2 font-display text-4xl uppercase leading-none tracking-tight sm:text-5xl">
+              Start free. Upgrade when you measure.
+            </h2>
+            <div className="mt-8 grid gap-3 md:grid-cols-3">
+              {PRICING.map((tier) => (
+                <div
+                  key={tier.key}
+                  className={`flex flex-col gap-3 rounded-3xl border p-6 ${
+                    tier.key === "pro"
+                      ? "border-primary bg-primary/5"
+                      : "border-border bg-card"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-2xl uppercase tracking-tight">{tier.name}</h3>
+                    {tier.key === "pro" ? (
+                      <span className="rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-primary-foreground">
+                        Most useful
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-3xl font-bold tabular-nums">
+                    {tier.price === 0 ? "₹0" : `₹${tier.price.toLocaleString("en-IN")}`}
+                    <span className="ml-1 text-xs font-normal text-muted-foreground">
+                      {tier.period}
+                    </span>
+                  </p>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{tier.summary}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Proposed pricing in Indian rupees. There are no historical revenue, usage or growth
+              claims on this page.
+            </p>
+          </div>
+        </section>
+
+        {/* Final CTA */}
+        <section className="border-t border-border/70">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+            <div className="overflow-hidden rounded-3xl border border-primary/30 bg-primary/5 p-6 sm:p-10">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+                Start with the sample
+              </p>
+              <h2 className="mt-3 font-display text-5xl uppercase leading-[0.85] tracking-tight sm:text-7xl">
+                Plan. Post.
+                <br />
+                Measure. <span className="text-primary">Fix.</span>
+              </h2>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Try the full loop on the sample café, offline. Then replace it with your own
+                description and keep the same structure.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={startDemo}
+                  className="inline-flex h-11 items-center rounded-full bg-primary px-6 text-sm font-bold text-primary-foreground transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Try the demo
+                </button>
+                <Link
+                  href="/profile"
+                  className="inline-flex h-11 items-center rounded-full border border-border px-6 text-sm font-semibold hover:border-primary hover:text-primary"
+                >
+                  Open the workspace
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
+
+      <footer className="border-t border-border/70">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>MarketMate AI · a working prototype with deterministic numbers.</p>
+          <p>Demo figures are labelled sample data. No testimonials, logos or traction claims.</p>
+        </div>
+      </footer>
     </div>
   );
 }

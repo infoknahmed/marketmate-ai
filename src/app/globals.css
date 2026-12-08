@@ -184,6 +184,37 @@
   50% { transform: translateY(10px); }
 }
 
+/* Devanagari and Kannada font fallbacks (system fonts first, no extra download) */
+.lang-hi {
+  font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari",
+    ui-sans-serif, system-ui, sans-serif;
+}
+
+.lang-kn {
+  font-family: "Noto Sans Kannada", "Nirmala UI", "Tunga", "Kohinoor Kannada",
+    ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Floating sample cards: subtle hover lift, disabled for reduced motion */
+.floating-card {
+  transition: transform 220ms ease, border-color 220ms ease;
+}
+
+.floating-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-card {
+    transition: none;
+  }
+
+  .floating-card:hover {
+    transform: none;
+  }
+}
+
 /* Atmosphere glow */
 .atmosphere {
   position: relative;

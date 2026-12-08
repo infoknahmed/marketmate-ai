@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npx --yes tsx scripts/test-simulator.ts && npx --yes tsx scripts/test-features.ts && npx --yes tsx scripts/test-closed-loop.ts && node scripts/verify-safety-net.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
